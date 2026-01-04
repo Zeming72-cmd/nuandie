@@ -1,0 +1,111 @@
+/* src/styles/HomeRefactor.css */
+
+/*
+  ============================================
+  一、整体去白处理 (全局环境色)
+  ============================================
+  解决问题：页面背景太白，缺少环境氛围。
+  策略：使用一个非常淡的、带有色彩倾向的径向渐变作为背景，模拟清晨或黄昏的柔和光线。
+*/
+.env-background {
+    position: fixed;
+    inset: 0;
+    /* 暖灰 -> 鼠尾草绿/淡蓝 */
+    background: radial-gradient(circle at 100% 0%, #E9EAEF, #F7F7F9 60%);
+    z-index: -20;
+}
+
+
+/*
+  ============================================
+  二、Soft Glass 卡片风格
+  ============================================
+  解决问题：卡片是纯白，显得“素”和“工程态”。
+  策略：定义统一的 glass 风格，使用半透明背景、背景模糊和细边框，营造“液态玻璃”质感。
+*/
+.soft-glass-card {
+    background-color: rgba(255, 255, 255, 0.5);
+    backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.soft-glass-card--strong {
+    background-color: rgba(255, 255, 255, 0.7);
+}
+
+.soft-glass-card:active {
+    background-color: rgba(255, 255, 255, 0.6);
+}
+
+/* 降低“快速记录”卡片的存在感 */
+.quick-action-card {
+    background-color: rgba(255, 255, 255, 0.35);
+    backdrop-filter: blur(10px) saturate(120%);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    transition: all 0.2s ease-out;
+}
+.quick-action-card:hover {
+    background-color: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    transform: translateY(-2px);
+}
+.quick-action-card:active {
+    transform: translateY(-1px) scale(0.98);
+}
+
+
+/*
+  ============================================
+  三、组件特定样式
+  ============================================
+*/
+
+/* 1. DailyStateHero - 呼吸光斑动画 */
+.breathing-spot {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    animation-name: breathe;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+}
+@keyframes breathe {
+    0%, 100% {
+        transform: scale(0.8);
+        opacity: 0.5;
+    }
+    50% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+}
+
+/* 2. MedicationFocusCard - 进度环 */
+.progress-ring-circle {
+    transition: stroke-dashoffset 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+    transform: rotate(-90deg);
+    transform-origin: 50% 50%;
+}
+
+.medication-card--completed {
+    filter: brightness(0.97);
+    transition: filter 0.8s ease;
+}
+
+/* 服药完成按钮 */
+.medication-complete-button {
+    width: 100%;
+    padding: 12px;
+    border-radius: var(--radius-md, 12px);
+    background: var(--primary, #8868F9);
+    color: white;
+    font-weight: 500;
+    font-size: 0.9rem;
+    box-shadow: 0 4px 14px rgba(136, 104, 249, 0.25);
+    transition: all 0.2s ease;
+}
+.medication-complete-button:active {
+    transform: scale(0.98);
+    box-shadow: 0 2px 8px rgba(136, 104, 249, 0.2);
+}
