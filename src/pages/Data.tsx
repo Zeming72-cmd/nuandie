@@ -9,32 +9,32 @@ import { cn } from '../lib/utils'
 import { AppShell, Card, Button } from '../components/base'
 import { useMoodStore } from '../stores/useMoodStore'
 import { usePeriodStore } from '../stores/usePeriodStore'
-
-// Mock Data
-const MOCK_MOOD_DATA = [
-    { day: '一', value: 4, emoji: 'happy' },
-    { day: '二', value: 3, emoji: 'neutral' },
-    { day: '三', value: 5, emoji: 'happy' },
-    { day: '四', value: 2, emoji: 'sad' },
-    { day: '五', value: 4, emoji: 'happy' },
-    { day: '六', value: 3, emoji: 'neutral' },
-    { day: '日', value: 4, emoji: 'happy' },
-]
-
-const MOCK_SYMPTOMS = [
-    { name: '疲劳', count: 12, trend: 'down' },
-    { name: '头痛', count: 5, trend: 'up' },
-    { name: '失眠', count: 8, trend: 'same' },
-]
+import { useBodyStore } from '../stores/useBodyStore'
+import { generateMoodTrendData, aggregateSymptoms } from '../lib/insightCalculations'
+import { useMemo } from 'react'
 
 export function Data() {
-    const lastMood = useMoodStore(state => state.records[0]?.mood)
+    const moodRecords = useMoodStore(state => state.records)
+    const lastMood = moodRecords[0]?.mood
     const { getNextPrediction } = usePeriodStore()
+    const { logs } = useBodyStore()
     const prediction = getNextPrediction()
 
     const daysUntilPeriod = prediction
         ? Math.ceil((prediction.startDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
         : null
+
+    // Generate real mood trend data from store
+    const moodTrendData = useMemo(() =>
+        generateMoodTrendData(moodRecords),
+        [moodRecords]
+    )
+
+    // Aggregate real symptom data from logs
+    const symptomStats = useMemo(() =>
+        aggregateSymptoms(logs, 30),
+        [logs]
+    )
 
     const container: Variants = {
         hidden: { opacity: 0 },
@@ -129,7 +129,7 @@ export function Data() {
                         {/* CHART CONTAINER - Inner Layer for Readability */}
                         <div className="bg-white/40 rounded-xl p-4 border border-white/50 shadow-inner">
                             <div className="flex items-end justify-between h-28 gap-3 px-2">
-                                {MOCK_MOOD_DATA.map((item, i) => (
+                                {moodTrendData.map((item, i) => (
                                     <div key={i} className="flex-1 flex flex-col items-center gap-2 group cursor-pointer">
                                         <div className="relative w-full h-full flex items-end justify-center">
                                             <div
@@ -137,7 +137,8 @@ export function Data() {
                                                     "w-2 rounded-full transition-all duration-500 ease-out group-hover:scale-110",
                                                     item.value >= 4 ? "bg-[var(--primary)] shadow-[0_0_10px_var(--primary-light)]"
                                                         : item.value >= 3 ? "bg-[var(--secondary)]"
-                                                            : "bg-rose-300"
+                                                            : item.value > 0 ? "bg-rose-300"
+                                                                : "bg-gray-200"
                                                 )}
                                                 style={{ height: `${item.value * 20}%` }}
                                             />
@@ -160,7 +161,7 @@ export function Data() {
                             </Button>
                         </div>
                         <div className="divide-y divide-[var(--glass-border)] bg-white/30">
-                            {MOCK_SYMPTOMS.map((symptom, i) => (
+                            {symptomStats.length > 0 ? symptomStats.map((symptom, i) => (
                                 <div key={i} className="flex items-center justify-between p-4 hover:bg-white/40 transition-colors">
                                     <div className="flex items-center gap-3">
                                         <div className="w-2 h-2 rounded-full bg-[var(--secondary)]" />
@@ -180,7 +181,9 @@ export function Data() {
                                         </div>
                                     </div>
                                 </div>
-                            ))}
+                            )) : (
+                                <div className="p-4 text-center text-[var(--text-muted)] text-sm">暂无症状记录</div>
+                            )}
                         </div>
                     </Card>
                 </motion.div>

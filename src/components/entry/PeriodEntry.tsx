@@ -58,57 +58,83 @@ export function PeriodEntry() {
     }
 
     const handleSave = () => {
-        // 1. Reconciliation Logic (Naive but functional for this scope)
-        // We will reconstruct records for THIS MONTH based on markedDates.
-        // NOTE: This logic assumes we can overwrite the month's history. 
-        // Real app needs more complex merging with adjacent months.
-
-        // Step A: Find all contiguous ranges in markedDates (sorted)
+        // Convert marked dates to sorted array
         const sortedDates = Array.from(markedDates).sort()
-        const ranges: { start: string, end: string }[] = []
 
-        if (sortedDates.length > 0) {
-            let start = sortedDates[0]
-            let prev = new Date(start)
-
-            for (let i = 1; i < sortedDates.length; i++) {
-                const currStr = sortedDates[i]
-                const curr = new Date(currStr)
-                const diff = (curr.getTime() - prev.getTime()) / (1000 * 3600 * 24)
-
-                if (diff > 1.5) { // Not consecutive (allow 1 day gap? No, standard is strict)
-                    ranges.push({ start, end: prev.toISOString().split('T')[0] })
-                    start = currStr
-                }
-                prev = curr
-            }
-            ranges.push({ start, end: prev.toISOString().split('T')[0] })
+        if (sortedDates.length === 0) {
+            // No dates marked - nothing to save
+            navigate('/summary')
+            return
         }
 
-        // Step B: "Save" to store 
-        // Limitations of current usePeriodStore: No "updateMonth" method.
-        // HACK: We will just call 'startPeriod' for new ranges. 
-        // For deletions, it's hard without ID.
-        // For this MVP prototype: We will just ensure the current BODY LOG is updated.
-        // AND we will try to update the period store for the *latest* range if it looks like "today's" period.
+        // Find contiguous date ranges from marked dates
+        const findDateRanges = (dates: string[]) => {
+            if (dates.length === 0) return []
+            const ranges: { start: string; end: string }[] = []
+            let rangeStart = dates[0]
+            let prevDate = dates[0]
 
-        // Actually, let's just create a new record for the LATEST range if it touches "today" or is recent.
-        // This is safe. Implementing full historical editing via this simple hook is risky.
+            for (let i = 1; i <= dates.length; i++) {
+                const currDate = dates[i]
+                if (currDate) {
+                    const prev = new Date(prevDate)
+                    const curr = new Date(currDate)
+                    const diffDays = (curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24)
 
+                    if (diffDays > 1) {
+                        // Gap found, close current range and start new one
+                        ranges.push({ start: rangeStart, end: prevDate })
+                        rangeStart = currDate
+                    }
+                } else {
+                    // End of array, close final range
+                    ranges.push({ start: rangeStart, end: prevDate })
+                }
+                prevDate = currDate || prevDate
+            }
+            return ranges
+        }
+
+        const ranges = findDateRanges(sortedDates)
+        const store = usePeriodStore.getState()
+
+        // Process each range - either update existing record or create new one
+        ranges.forEach(range => {
+            // Check if there's an existing period that overlaps with this range
+            const existingPeriod = store.records.find(r => {
+                const rStart = new Date(r.startDate)
+                const rEnd = r.endDate ? new Date(r.endDate) : new Date(r.startDate)
+                const rangeStartD = new Date(range.start)
+                const rangeEndD = new Date(range.end)
+
+                // Check for overlap or adjacency
+                return (rStart <= rangeEndD && rEnd >= rangeStartD) ||
+                    r.startDate === range.start
+            })
+
+            if (existingPeriod) {
+                // Update existing record with new dates
+                store.updatePeriod(existingPeriod.id, {
+                    startDate: range.start,
+                    endDate: range.end
+                })
+            } else {
+                // Create new record
+                startPeriod('medium', [], range.start)
+                // Get the newly created period and set its end date
+                setTimeout(() => {
+                    const newPeriod = usePeriodStore.getState().records.find(r => r.startDate === range.start)
+                    if (newPeriod && range.start !== range.end) {
+                        endPeriod(newPeriod.id, range.end)
+                    }
+                }, 100)
+            }
+        })
+
+        // Also log to body store for today if applicable
         const todayStr = new Date().toISOString().split('T')[0]
-        const recentRange = ranges.find(r => r.end >= todayStr || r.start >= todayStr)
-
-        if (recentRange) {
-            // If we found a range that is "current", let's behave like we just logged it
-            // We can't delete old easily, but we can add new
-            // This might duplicate. Ideally we fix store.
-            // Let's just update the Body Insight Engine status:
-
-            // Calculate if today is in a period
-            const isTodayPeriod = markedDates.has(todayStr)
-
-            // Update Body Log. 1 = Period day, 0 = Not
-            addLog({ periodDay: isTodayPeriod ? 1 : undefined })
+        if (markedDates.has(todayStr)) {
+            addLog({ periodDay: 1 })
         }
 
         navigate('/summary')
@@ -135,14 +161,14 @@ export function PeriodEntry() {
         >
             <div className="w-full max-w-sm">
                 {/* Month Nav */}
-                <div className="flex items-center justify-between mb-6 px-4">
-                    <button onClick={() => changeMonth(-1)} className="p-2 rounded-full hover:bg-black/5 text-[var(--text-secondary)]">
+                <div className="flex items-center justify-between mb-6 px-2">
+                    <button onClick={() => changeMonth(-1)} className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-black/5 active:bg-black/10 text-[var(--text-secondary)]">
                         <ChevronLeft size={24} />
                     </button>
                     <div className="text-lg font-bold font-serif text-[var(--text-primary)]">
                         {viewDate.toLocaleString('zh-CN', { year: 'numeric', month: 'long' })}
                     </div>
-                    <button onClick={() => changeMonth(1)} className="p-2 rounded-full hover:bg-black/5 text-[var(--text-secondary)]">
+                    <button onClick={() => changeMonth(1)} className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-black/5 active:bg-black/10 text-[var(--text-secondary)]">
                         <ChevronRight size={24} />
                     </button>
                 </div>
@@ -159,9 +185,9 @@ export function PeriodEntry() {
                     </div>
 
                     {/* Days */}
-                    <div className="grid grid-cols-7 gap-y-2 gap-x-1">
+                    <div className="grid grid-cols-7 gap-y-1 gap-x-0">
                         {Array.from({ length: firstDay }).map((_, i) => (
-                            <div key={`empty-${i}`} />
+                            <div key={`empty-${i}`} className="min-h-[44px]" />
                         ))}
                         {Array.from({ length: daysInMonth }).map((_, i) => {
                             const day = i + 1
@@ -172,28 +198,28 @@ export function PeriodEntry() {
                             return (
                                 <motion.button
                                     key={day}
-                                    whileTap={{ scale: 0.8 }}
+                                    whileTap={{ scale: 0.85 }}
                                     onClick={() => toggleDate(day)}
-                                    className="relative flex items-center justify-center aspect-square rounded-full text-sm font-medium transition-colors"
+                                    className="relative flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full text-sm font-medium transition-colors active:bg-gray-100"
                                 >
                                     {/* Selection Cycle */}
                                     <motion.div
                                         className={cn(
-                                            "absolute inset-1 rounded-full transition-all duration-300",
+                                            "absolute inset-1.5 rounded-full transition-all duration-300",
                                             isMarked ? "bg-[#FB7185] shadow-lg shadow-rose-200" : "bg-transparent",
-                                            isToday && !isMarked && "border border-[var(--primary)]"
+                                            isToday && !isMarked && "border-2 border-[var(--primary)]"
                                         )}
                                         layoutId={isMarked ? `marked-${day}` : undefined}
                                     />
 
                                     {/* Water Drop Icon for marked days */}
                                     {isMarked && (
-                                        <Droplets size={12} className="absolute text-white/90 z-10" strokeWidth={3} />
+                                        <Droplets size={14} className="absolute text-white/90 z-10" strokeWidth={3} />
                                     )}
 
                                     {/* Number */}
                                     <span className={cn(
-                                        "relative z-10 transition-colors",
+                                        "relative z-10 transition-colors text-base",
                                         isMarked ? "text-transparent" : (isToday ? "text-[var(--primary)] font-bold" : "text-[var(--text-primary)]")
                                     )}>
                                         {day}

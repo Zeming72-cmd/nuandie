@@ -49,7 +49,7 @@ export function Food() {
             `
             const response = await chat(prompt)
             // Attempt to clean markdown if present
-            const cleanJson = response.replace(/```json/g, '').replace(/```/g, '').trim()
+            const cleanJson = response.content.replace(/```json/g, '').replace(/```/g, '').trim()
             const foodData = JSON.parse(cleanJson) as FoodType
 
             // Ensure ID is unique

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Calendar, User, Clock } from 'lucide-react'
+import { Calendar, Clock, ChevronRight } from 'lucide-react'
 import { useAppStore } from '../../stores/useAppStore'
 
 export function StatusDashboard() {
@@ -23,36 +23,49 @@ export function StatusDashboard() {
 
     const days = getDaysUntilVisit()
 
-    const cardStyle = "bg-[var(--card-glass)] border border-[var(--card-border)] rounded-[var(--radius-card)] p-4 shadow-[var(--card-shadow)] flex flex-col justify-between"
-    const labelStyle = "text-[10px] uppercase tracking-wider text-[var(--text-sub)] font-semibold mb-1"
-    const valueStyle = "text-[var(--text-ink)] font-medium text-sm leading-snug"
-
     return (
-        <div className="grid grid-cols-2 gap-3 w-full">
-            {/* 1. Context / Mood */}
-            <motion.div className={`${cardStyle} col-span-1 h-24`}>
-                <div>
-                    <div className="flex items-center gap-1.5 mb-2">
-                        <Clock size={12} className="text-[var(--text-pencil)]" />
-                        <span className={labelStyle} style={{ marginBottom: 0 }}>TIME</span>
+        <div className="grid grid-cols-2 gap-4 w-full">
+            {/* 1. Time Card - Soft Blue */}
+            <motion.div
+                className="bg-blue-50/80 p-5 rounded-2xl border border-blue-100/50 shadow-sm relative overflow-hidden h-32 flex flex-col justify-between group"
+                whileHover={{ y: -2, boxShadow: "0 8px 30px rgba(59, 130, 246, 0.1)" }}
+            >
+                <div className="absolute top-0 right-0 w-20 h-20 bg-blue-200/20 rounded-full -mr-8 -mt-8 blur-xl" />
+
+                <div className="flex justify-between items-start z-10">
+                    <div className="bg-white p-2 rounded-xl shadow-sm text-blue-500">
+                        <Clock size={16} strokeWidth={2.5} />
                     </div>
-                    <p className={valueStyle}>{getGreeting()}</p>
-                    <p className="text-[var(--text-pencil)] text-xs mt-0.5">Focus on healing.</p>
+                </div>
+
+                <div className="z-10">
+                    <h3 className="text-lg font-bold text-gray-800 leading-tight mb-0.5">{getGreeting()}</h3>
+                    <p className="text-xs text-gray-500 font-medium tracking-wide">Take care today</p>
                 </div>
             </motion.div>
 
-            {/* 2. Timeline / Future */}
-            <motion.div className={`${cardStyle} col-span-1 h-24`}>
-                <div>
-                    <div className="flex items-center gap-1.5 mb-2">
-                        <Calendar size={12} className="text-[var(--text-pencil)]" />
-                        <span className={labelStyle} style={{ marginBottom: 0 }}>VISIT</span>
+            {/* 2. Visit Card - Soft Purple */}
+            <motion.div
+                className="bg-purple-50/80 p-5 rounded-2xl border border-purple-100/50 shadow-sm relative overflow-hidden h-32 flex flex-col justify-between group"
+                whileHover={{ y: -2, boxShadow: "0 8px 30px rgba(168, 85, 247, 0.1)" }}
+            >
+                <div className="absolute top-0 right-0 w-20 h-20 bg-purple-200/20 rounded-full -mr-8 -mt-8 blur-xl" />
+
+                <div className="flex justify-between items-start z-10">
+                    <div className="bg-white p-2 rounded-xl shadow-sm text-purple-500">
+                        <Calendar size={16} strokeWidth={2.5} />
                     </div>
-                    <p className={valueStyle}>Next Checkup</p>
-                    <div className="flex items-baseline gap-1 mt-0.5">
-                        <span className="text-xl font-serif text-[var(--text-ink)]">{days}</span>
-                        <span className="text-[var(--text-pencil)] text-xs">Days left</span>
+                    {days > 0 && <span className="bg-purple-100 text-purple-700 text-[10px] font-bold px-2 py-0.5 rounded-full">{days} Days</span>}
+                </div>
+
+                <div className="z-10">
+                    <div className="flex items-center gap-1 mb-0.5">
+                        <h3 className="text-lg font-bold text-gray-800 leading-tight">Next Visit</h3>
+                        <ChevronRight size={14} className="text-purple-400 opacity-0 group-hover:opacity-100 transition-opacity -ml-1 group-hover:ml-0" />
                     </div>
+                    <p className="text-xs text-gray-500 font-medium tracking-wide">
+                        {days > 0 ? "Upcoming appointment" : "No appointment set"}
+                    </p>
                 </div>
             </motion.div>
         </div>

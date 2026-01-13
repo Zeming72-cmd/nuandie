@@ -1,7 +1,8 @@
-import { X } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { X } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { useKeyboardHeight } from '../../hooks/useMobile'
 
 interface DataEntryLayoutProps {
     title: string
@@ -12,6 +13,8 @@ interface DataEntryLayoutProps {
     onSave?: () => void
     saveLabel?: string
     gradientStart?: string // Optional dynamic background color
+    showBack?: boolean
+    onBack?: () => void
 }
 
 export function DataEntryLayout({
@@ -22,9 +25,12 @@ export function DataEntryLayout({
     supplement,
     onSave,
     saveLabel = "记录",
-    gradientStart = "#F5F4F2"
+    gradientStart = "#F5F4F2",
+    showBack,
+    onBack
 }: DataEntryLayoutProps) {
     const navigate = useNavigate()
+    const keyboardHeight = useKeyboardHeight()
 
     const handleClose = () => {
         if (onClose) onClose()
@@ -34,14 +40,16 @@ export function DataEntryLayout({
     return (
         <motion.div
             className="fixed inset-0 z-[100] flex flex-col bg-[#F5F4F2]"
-            style={{ background: `linear-gradient(180deg, ${gradientStart} 0%, #F5F4F2 40%)` }}
+            style={{
+                background: `linear-gradient(180deg, ${gradientStart} 0%, #F5F4F2 40%)`
+            }}
             initial={{ opacity: 0, y: '100%' }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: '100%' }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
         >
-            {/* Header / Nav */}
-            <div className="px-6 pt-12 pb-2 flex justify-between items-center z-10 shrink-0">
+            {/* Header / Nav (+ Safe Area Top) */}
+            <div className="px-6 pt-[calc(12px+env(safe-area-inset-top))] pb-2 flex justify-between items-center z-10 shrink-0">
                 <button
                     onClick={handleClose}
                     className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-black/5 transition-colors"
@@ -55,7 +63,10 @@ export function DataEntryLayout({
             </div>
 
             {/* Scrollable Content Container */}
-            <div className="flex-1 overflow-y-auto pb-safe">
+            <div
+                className="flex-1 overflow-y-auto"
+                style={{ paddingBottom: Math.max(20, keyboardHeight) }}
+            >
                 {/* 1. Context (The Question) */}
                 <motion.section
                     initial={{ opacity: 0, y: 20 }}

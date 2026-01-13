@@ -14,6 +14,8 @@ export interface LabData {
     ferritin?: number   // ng/mL
     b12?: number        // pg/mL
     hemoglobin?: number // g/L (Added for Anemia)
+    mcv?: number        // fL (Mean Corpuscular Volume)
+    mch?: number        // pg (Mean Corpuscular Hemoglobin)
     lastUpdated: string // ISO Date
 }
 
@@ -27,6 +29,16 @@ export interface DailyLog {
     periodDay?: number // 1-28, 0 if not
     mood?: 'stable' | 'happy' | 'anxious' | 'low' | 'irritable'
     symptoms?: string[] // 'fatigue', 'cold', 'brain_fog', etc.
+}
+
+// AI-Generated Comprehensive Insight
+export interface AIInsight {
+    generatedAt: string
+    summary: string[]  // 近期主要发现
+    endocrine: { status: string; advice: string }  // 内分泌平衡分析
+    nutrition: { sufficient: string[]; needMore: string[]; recommended: string[] }  // 营养状态评估
+    lifestyle: string[]  // 生活方式建议
+    foodTherapy: { food: string; benefit: string }[]  // 精准食补方案
 }
 
 // ==========================================
@@ -54,11 +66,47 @@ interface BodyState {
     dimensions: Record<string, BodyDimension>
     lastDimensionUpdate: string | null
 
+    // AI Insight
+    aiInsight: AIInsight | null
+    isGeneratingInsight: boolean
+
     // Actions
     setLabs: (data: Partial<LabData>) => void
+    addLabHistory: (record: LabRecord) => void  // New
     addLog: (log: Partial<DailyLog>) => void
     getLogToday: () => DailyLog | null
     analyze: () => void // The "Engine" Trigger
+    setAIInsight: (insight: AIInsight) => void
+    setGeneratingInsight: (loading: boolean) => void
+}
+
+// Medical Reference Ranges (Standard Config)
+export const REFERENCE_RANGES = {
+    TSH: { min: 0.27, max: 4.2, warnHigh: 3.5 }, // ATA Guidelines, warnHigh for boundary alert
+    FT3: { min: 3.1, max: 6.8 },  // Common Lab Range
+    FT4: { min: 12, max: 22 },    // Common Lab Range
+    TPOAb: { max: 34 },
+    TgAb: { max: 115 },
+    Ferritin: { min: 30, optimal: 50 }, // Functional Medicine often suggests > 50
+    B12: { min: 200, optimal: 450 },
+    Hemoglobin: { min: 115, optimal: 130 }, // Female: WHO uses 120, locally 115 is common cutoff
+    MCV: { min: 80, max: 100 },
+    MCH: { min: 27, max: 31 },
+    FT4_FT3_RATIO: { max: 4.5 } // Conversion efficiency threshold
+}
+
+// Physiological Limits for Data Validation (Safety)
+export const PHYSIOLOGICAL_LIMITS: Record<string, { min: number; max: number }> = {
+    tsh: { min: 0, max: 100 },
+    ft3: { min: 0, max: 30 },
+    ft4: { min: 0, max: 100 },
+    tpoAb: { min: 0, max: 10000 },
+    tgAb: { min: 0, max: 10000 },
+    ferritin: { min: 0, max: 2000 },
+    b12: { min: 0, max: 2000 },
+    hemoglobin: { min: 0, max: 250 },
+    mcv: { min: 50, max: 150 },
+    mch: { min: 10, max: 50 }
 }
 
 // Initial Dimensions Config
@@ -75,36 +123,67 @@ export const useBodyStore = create<BodyState>()(
     persist(
         (set, get) => ({
             labs: null,
-            labHistory: [
-                // Mock History for Demo
-                { date: '2025-10-15', values: { tsh: 5.8, ft3: 3.2, ft4: 11.5, ferritin: 22, b12: 280, hemoglobin: 115 } },
-                { date: '2025-11-20', values: { tsh: 4.5, ft3: 3.5, ft4: 13.0, ferritin: 28, b12: 310, hemoglobin: 118 } },
-                { date: '2025-12-28', values: { tsh: 3.2, ft3: 4.1, ft4: 15.2, ferritin: 45, b12: 450, hemoglobin: 125 } },
-            ],
+            labHistory: [], // Empty for new users - no mock data
             logs: {},
             dimensions: INITIAL_DIMENSIONS,
             lastDimensionUpdate: null,
+            aiInsight: null,
+            isGeneratingInsight: false,
 
             setLabs: (data) => {
-                set((state) => ({
-                    labs: {
+                // Data Validation: Check physiological limits
+                const validatedData: Partial<LabData> = {}
+                for (const [key, value] of Object.entries(data)) {
+                    if (key === 'lastUpdated') continue
+                    if (typeof value !== 'number') continue
+
+                    const limits = PHYSIOLOGICAL_LIMITS[key]
+                    if (limits && (value < limits.min || value > limits.max)) {
+                        console.warn(`警告: ${key} 值 ${value} 超出生理范围 (${limits.min}-${limits.max}), 已忽略`)
+                        continue // Skip invalid values
+                    }
+                    (validatedData as any)[key] = value
+                }
+
+                if (Object.keys(validatedData).length === 0) return // No valid data
+
+                const today = new Date().toISOString().split('T')[0]
+                set((state) => {
+                    // Update current labs
+                    const newLabs = {
                         ...state.labs,
-                        ...data,
-                        ...data,
+                        ...validatedData,
                         lastUpdated: new Date().toISOString()
-                    },
-                    // Also push to history if it's a new day or update last entry? 
-                    // For simplicity, we just append a new record if date differs from last, or update last.
-                    // This is simple logic for the demo.
-                    labHistory: [
-                        ...state.labHistory,
-                        {
-                            date: new Date().toISOString().split('T')[0],
-                            values: { ...state.labs, ...data } as any
+                    }
+
+                    // Update History Logic
+                    let newHistory = [...state.labHistory]
+                    const lastRecord = newHistory[newHistory.length - 1]
+
+                    if (lastRecord && lastRecord.date === today) {
+                        newHistory[newHistory.length - 1] = {
+                            ...lastRecord,
+                            values: { ...lastRecord.values, ...validatedData }
                         }
-                    ]
-                }))
+                    } else {
+                        newHistory.push({
+                            date: today,
+                            values: newLabs as any
+                        })
+                    }
+
+                    return {
+                        labs: newLabs,
+                        labHistory: newHistory
+                    }
+                })
                 get().analyze() // Auto-reanalyze on update
+            },
+
+            addLabHistory: (record) => {
+                set((state) => ({
+                    labHistory: [...(state.labHistory || []), record]
+                }))
             },
 
             addLog: (inputLog) => {
@@ -113,9 +192,9 @@ export const useBodyStore = create<BodyState>()(
                     logs: {
                         ...state.logs,
                         [today]: {
-                            date: today,
                             ...state.logs[today],
-                            ...inputLog
+                            ...inputLog,
+                            date: today
                         }
                     }
                 }))
@@ -136,14 +215,13 @@ export const useBodyStore = create<BodyState>()(
 
                 // Helper to set dimension
                 const setDim = (key: string, status: DimensionStatus, reason?: string) => {
-                    // Score mapping: stable->90, fluctuating->60, needs_support->40
+                    // Score mapping
                     let score = 0
                     if (status === 'stable') score = 90
                     if (status === 'fluctuating') score = 60
                     if (status === 'needs_support') score = 30
                     if (status === 'unknown') score = 10
 
-                    // Trend logic would strictly require history comparison, simplified here
                     newDims[key] = {
                         ...newDims[key],
                         status,
@@ -152,12 +230,17 @@ export const useBodyStore = create<BodyState>()(
                     }
                 }
 
-                // 1. Metabolism (TSH + Period)
+                const ranges = REFERENCE_RANGES;
+
+                // 1. Metabolism (TSH + Period + Boundary Warning)
                 if (!labs?.tsh) {
                     setDim('metabolism', 'unknown', '缺少 TSH 数据')
                 } else {
-                    if (labs.tsh > 4.5 || labs.tsh < 0.3) {
-                        setDim('metabolism', 'fluctuating', 'TSH 指标波动')
+                    if (labs.tsh > ranges.TSH.max || labs.tsh < ranges.TSH.min) {
+                        setDim('metabolism', 'needs_support', 'TSH 指标异常')
+                    } else if (labs.tsh >= ranges.TSH.warnHigh) {
+                        // Boundary warning: approaching upper limit
+                        setDim('metabolism', 'fluctuating', 'TSH 趋近上限 (≥' + ranges.TSH.warnHigh + ')')
                     } else if (todayLog?.periodDay) {
                         setDim('metabolism', 'fluctuating', '经期荷尔蒙自然波动')
                     } else {
@@ -165,15 +248,20 @@ export const useBodyStore = create<BodyState>()(
                     }
                 }
 
-                // 2. Energy Conversion (FT3 + Fatigue)
+                // 2. Energy Conversion (FT3 + FT4/FT3 Ratio + Fatigue)
                 if (!labs?.ft3) {
                     setDim('energy', 'unknown', '缺少 FT3 数据')
                 } else {
                     const isFatigued = todayLog?.symptoms?.includes('fatigue')
-                    if (labs.ft3 < 3.0) { // Hypo FT3
-                        setDim('energy', 'needs_support', '转化效率偏低')
+                    // FT4/FT3 Ratio Check (Conversion Efficiency)
+                    const ft4ft3Ratio = labs.ft4 && labs.ft3 ? labs.ft4 / labs.ft3 : null
+
+                    if (labs.ft3 < ranges.FT3.min) {
+                        setDim('energy', 'needs_support', '转化效率偏低 (FT3 不足)')
+                    } else if (ft4ft3Ratio && ft4ft3Ratio > ranges.FT4_FT3_RATIO.max) {
+                        setDim('energy', 'needs_support', 'T4→T3 转化障碍 (比值>' + ranges.FT4_FT3_RATIO.max + ')')
                     } else if (isFatigued) {
-                        setDim('energy', 'fluctuating', '指标包含疲劳感受')
+                        setDim('energy', 'fluctuating', '记录到疲劳症状')
                     } else {
                         setDim('energy', 'stable')
                     }
@@ -183,7 +271,7 @@ export const useBodyStore = create<BodyState>()(
                 if (!labs?.ft4) {
                     setDim('base_power', 'unknown')
                 } else {
-                    if (labs.ft4 < 12) setDim('base_power', 'needs_support', '基础储备不足')
+                    if (labs.ft4 < ranges.FT4.min) setDim('base_power', 'needs_support', '基础储备不足')
                     else setDim('base_power', 'stable')
                 }
 
@@ -191,7 +279,7 @@ export const useBodyStore = create<BodyState>()(
                 if (!labs?.tpoAb && !labs?.tgAb) {
                     setDim('immune', 'unknown')
                 } else {
-                    const highAb = (labs.tpoAb || 0) > 34 || (labs.tgAb || 0) > 115
+                    const highAb = (labs.tpoAb || 0) > ranges.TPOAb.max || (labs.tgAb || 0) > ranges.TgAb.max
                     if (highAb && todayLog?.periodDay) {
                         setDim('immune', 'fluctuating', '抗体叠加经期压力')
                     } else if (highAb) {
@@ -201,13 +289,36 @@ export const useBodyStore = create<BodyState>()(
                     }
                 }
 
-                // 5. Oxygen (Ferritin + Weakness)
-                if (!labs?.ferritin) {
+                // 5. Oxygen (Anemia Classification: Iron-Deficient / Megaloblastic / Chronic)
+                if (!labs?.ferritin && !labs?.hemoglobin) {
                     setDim('oxygen', 'unknown')
                 } else {
-                    if (labs.ferritin < 30) setDim('oxygen', 'needs_support', '铁储备偏低')
-                    else if (labs.ferritin < 50) setDim('oxygen', 'fluctuating', '处于临界区间')
-                    else setDim('oxygen', 'stable')
+                    const lowFerritin = (labs.ferritin || 100) < ranges.Ferritin.min
+                    const lowHb = (labs.hemoglobin || 150) < ranges.Hemoglobin.min
+                    const lowMCV = labs.mcv && labs.mcv < ranges.MCV.min
+                    const highMCV = labs.mcv && labs.mcv > ranges.MCV.max
+                    const normalMCV = labs.mcv && labs.mcv >= ranges.MCV.min && labs.mcv <= ranges.MCV.max
+                    const lowB12 = (labs.b12 || 1000) < ranges.B12.min
+                    const abnormalMCH = labs.mch && (labs.mch < ranges.MCH.min || labs.mch > ranges.MCH.max)
+
+                    // Anemia Classification
+                    if (lowHb && lowMCV && lowFerritin) {
+                        setDim('oxygen', 'needs_support', '缺铁性贫血 (小细胞低色素)')
+                    } else if (lowHb && highMCV && lowB12) {
+                        setDim('oxygen', 'needs_support', '巨幼细胞贫血 (B12/叶酸缺乏)')
+                    } else if (lowHb && normalMCV) {
+                        setDim('oxygen', 'needs_support', '慢性病贫血 (正细胞型)')
+                    } else if (lowHb) {
+                        setDim('oxygen', 'needs_support', '监测到贫血风险 (Hb偏低)')
+                    } else if (lowFerritin) {
+                        setDim('oxygen', 'needs_support', '铁储备不足')
+                    } else if (lowMCV || highMCV || abnormalMCH) {
+                        setDim('oxygen', 'fluctuating', '红细胞形态异常 (MCV/MCH)')
+                    } else if ((labs.ferritin || 100) < ranges.Ferritin.optimal) {
+                        setDim('oxygen', 'fluctuating', '铁储备临界')
+                    } else {
+                        setDim('oxygen', 'stable')
+                    }
                 }
 
                 // 6. Nerves & Mood (B12 + Mood)
@@ -215,8 +326,10 @@ export const useBodyStore = create<BodyState>()(
                 if (!labs?.b12 && !isMoody) {
                     setDim('nerves', 'unknown')
                 } else {
-                    if ((labs?.b12 || 1000) < 300) {
-                        setDim('nerves', 'needs_support', 'B12 缺乏可能影响情绪')
+                    if ((labs?.b12 || 1000) < ranges.B12.min) {
+                        setDim('nerves', 'needs_support', 'B12 严重缺乏')
+                    } else if ((labs?.b12 || 1000) < ranges.B12.optimal) {
+                        setDim('nerves', 'fluctuating', 'B12 储备不足')
                     } else if (isMoody) {
                         setDim('nerves', 'fluctuating', '记录到情绪波动')
                     } else {
@@ -228,10 +341,13 @@ export const useBodyStore = create<BodyState>()(
                     dimensions: newDims,
                     lastDimensionUpdate: new Date().toISOString()
                 })
-            }
+            },
+
+            setAIInsight: (insight) => set({ aiInsight: insight }),
+            setGeneratingInsight: (loading) => set({ isGeneratingInsight: loading }),
         }),
         {
-            name: 'body-insight-storage',
+            name: 'body-insight-storage-v2',
         }
     )
 )

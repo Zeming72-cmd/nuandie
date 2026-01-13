@@ -10,8 +10,8 @@ interface WeatherState {
     fetch: (force?: boolean) => Promise<void>
 }
 
-// 30 minutes cache duration
-const CACHE_DURATION = 30 * 60 * 1000
+// 24 hours cache duration - One time fetch per day essentially
+const CACHE_DURATION = 24 * 60 * 60 * 1000
 
 export const useWeatherStore = create<WeatherState>()(
     persist(

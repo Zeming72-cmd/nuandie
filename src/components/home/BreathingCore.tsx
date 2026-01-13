@@ -17,12 +17,12 @@ export function BreathingCore() {
             transition: {
                 duration: 4,
                 repeat: Infinity,
-                ease: "easeInOut"
+                ease: "easeInOut" as const
             }
         },
         done: {
             scale: 1,
-            transition: { type: "spring", stiffness: 100 }
+            transition: { type: "spring" as const, stiffness: 100 }
         }
     }
 

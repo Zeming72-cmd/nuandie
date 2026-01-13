@@ -14,6 +14,7 @@ import {
 import { Link } from 'react-router-dom'
 import { usePeriodStore, PERIOD_SYMPTOMS } from '../stores/usePeriodStore'
 import { cn } from '../lib/utils'
+import { ConfirmModal } from '../components/common/Modal'
 
 type ViewMode = 'calendar' | 'new-period' | 'history'
 
@@ -36,6 +37,7 @@ export function Period() {
     const [selectedDate, setSelectedDate] = useState(new Date())
     const [selectedFlow, setSelectedFlow] = useState<'light' | 'medium' | 'heavy'>('medium')
     const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([])
+    const [deletingRecordId, setDeletingRecordId] = useState<string | null>(null)
 
     // Calendar logic
     const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate()
@@ -480,11 +482,7 @@ export function Period() {
                                                     )}
                                                     {record.endDate && (
                                                         <button
-                                                            onClick={() => {
-                                                                if (window.confirm('确定要删除这条记录吗？')) {
-                                                                    deletePeriod(record.id)
-                                                                }
-                                                            }}
+                                                            onClick={() => setDeletingRecordId(record.id)}
                                                             className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-slate-200 transition-colors"
                                                         >
                                                             <X size={16} />
@@ -522,6 +520,23 @@ export function Period() {
                     </motion.section>
                 )}
             </AnimatePresence>
+
+            {/* Delete Record Confirmation Modal */}
+            <ConfirmModal
+                isOpen={!!deletingRecordId}
+                onClose={() => setDeletingRecordId(null)}
+                onConfirm={() => {
+                    if (deletingRecordId) {
+                        deletePeriod(deletingRecordId)
+                        setDeletingRecordId(null)
+                    }
+                }}
+                title="删除记录"
+                message="确定要删除这条经期记录吗？删除后将无法恢复。"
+                confirmText="确认删除"
+                cancelText="取消"
+                type="danger"
+            />
         </motion.div>
     )
 }

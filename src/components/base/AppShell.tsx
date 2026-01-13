@@ -8,20 +8,26 @@ interface AppShellProps {
 }
 
 /**
- * 应用外壳组件
- * - 最大宽度 420px，居中
- * - 内边距 16px
- * - 底部安全区 96px（避免底栏遮挡）
+ * 应用外壳组件 (Mobile Optimized)
+ * - 最大宽度 640px (Mobile standard)
+ * - 底部避让: Nav Height (56px) + Safe Area + Spacing
  */
 export function AppShell({ children, className, header }: AppShellProps) {
     return (
-        <div className={cn("app-shell", className)}>
-            {header && (
-                <header className="mb-6">
-                    {header}
-                </header>
-            )}
-            <main>{children}</main>
+        <div className="min-h-screen bg-[var(--bg-page)] flex justify-center">
+            <div className={cn(
+                "w-full max-w-[640px] relative bg-[var(--bg-page)] min-h-screen",
+                // Padding Bottom: Nav (56) + Safe Area + Extra Space (20)
+                "pb-[calc(56px+env(safe-area-inset-bottom)+20px)]",
+                className
+            )}>
+                {header && (
+                    <header className="mb-4">
+                        {header}
+                    </header>
+                )}
+                <main className="px-5">{children}</main>
+            </div>
         </div>
     )
 }

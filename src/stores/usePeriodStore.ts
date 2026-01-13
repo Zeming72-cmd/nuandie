@@ -29,6 +29,8 @@ interface PeriodState {
     updatePeriod: (id: string, data: Partial<PeriodRecord>) => void
     deletePeriod: (id: string) => void
     getCurrentPeriod: () => PeriodRecord | null
+    isInPeriod: () => boolean  // NEW: Check if today is actually in period
+    getCycleDayForDate: (date: string) => number | null  // NEW: Get cycle day for a date
     getNextPrediction: () => { startDate: Date; endDate: Date } | null
     getStats: () => PeriodStats
     calculateAverages: () => void
@@ -99,7 +101,71 @@ export const usePeriodStore = create<PeriodState>()(
             },
 
             getCurrentPeriod: () => {
-                return get().records.find((r) => r.endDate === null) || null
+                const today = new Date().toISOString().split('T')[0]
+                const records = get().records
+
+                // Find any record where endDate is null
+                const activePeriod = records.find((r) => r.endDate === null)
+
+                if (!activePeriod) return null
+
+                // Auto-cleanup: if period started more than 10 days ago, auto-end it
+                const daysSinceStart = daysBetween(activePeriod.startDate, today)
+                if (daysSinceStart > 10) {
+                    // Auto-end the stale period (assume it ended after average period length)
+                    const avgPeriodLength = get().periodLength
+                    const autoEndDate = new Date(activePeriod.startDate)
+                    autoEndDate.setDate(autoEndDate.getDate() + avgPeriodLength - 1)
+
+                    set((state) => ({
+                        records: state.records.map((r) =>
+                            r.id === activePeriod.id
+                                ? { ...r, endDate: autoEndDate.toISOString().split('T')[0] }
+                                : r
+                        ),
+                    }))
+
+                    return null // No longer in period after auto-cleanup
+                }
+
+                return activePeriod
+            },
+
+            // NEW: Check if today is actually within an active period
+            isInPeriod: () => {
+                const today = new Date().toISOString().split('T')[0]
+                const records = get().records
+
+                // Check active (unclosed) periods
+                const activePeriod = records.find((r) => r.endDate === null)
+                if (activePeriod) {
+                    const daysSinceStart = daysBetween(activePeriod.startDate, today)
+                    // Valid if started within last 10 days
+                    return daysSinceStart >= 0 && daysSinceStart <= 10
+                }
+
+                return false
+            },
+
+            // NEW: Get which day of the menstrual cycle a given date falls on
+            getCycleDayForDate: (targetDate: string) => {
+                const records = get().records
+                const cycleLength = get().cycleLength
+
+                // Sort records by start date (newest first)
+                const sortedRecords = [...records]
+                    .filter(r => r.startDate <= targetDate)
+                    .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())
+
+                if (sortedRecords.length === 0) return null
+
+                // Find the most recent period start before target date
+                const lastPeriod = sortedRecords[0]
+                const daysSinceStart = daysBetween(lastPeriod.startDate, targetDate)
+
+                // Calculate cycle day (1-indexed, wraps around based on cycle length)
+                const cycleDay = (daysSinceStart % cycleLength) + 1
+                return cycleDay
             },
 
             getNextPrediction: () => {
@@ -133,7 +199,7 @@ export const usePeriodStore = create<PeriodState>()(
                     lastPeriodDate: completedRecords.length > 0
                         ? completedRecords.sort((a, b) =>
                             new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
-                          )[0].startDate
+                        )[0].startDate
                         : null,
                     totalRecords: state.records.length,
                 }

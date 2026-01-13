@@ -5,6 +5,9 @@ export interface Message {
     id: string
     role: 'user' | 'assistant'
     content: string
+    imageUrl?: string
+    richContent?: any // ChatRichContent
+    dataAction?: any
     reasoning?: string // DeepSeek reasoning content
     timestamp: Date
     hasAnimated?: boolean // To prevent replay on reload

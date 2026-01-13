@@ -24,7 +24,7 @@ export function CircularProgress({
     return (
         <motion.div
             className="relative flex items-center justify-center"
-            style={{ width: size, height: size }}
+            style={{ width: size, height: size, borderRadius: '50%' }}
             initial={false}
             animate={{
                 // 核心升级：完成态的视觉变化
@@ -33,7 +33,6 @@ export function CircularProgress({
                 scale: isCompleted ? 1.05 : 1,
             }}
             transition={{ duration: 0.6, ease: 'easeOut' }}
-            style={{ borderRadius: '50%' }}
         >
             <svg width={size} height={size} className="absolute">
                 {/* 背景轨道 */}

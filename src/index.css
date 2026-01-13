@@ -1,69 +1,74 @@
 @import "tailwindcss";
 
 :root {
-  /* === QUIET WARMTH SYSTEM === */
+  /* === MEDICAL PROFESSIONAL SYSTEM === */
 
-  /* 1. The Global Environment (80% Area) */
-  /* Air, not content. Unified single color. */
-  --bg-page: #F5F4F2;
-  --bg-base: #F5F4F2;
-  --bg-warm: #F5F4F2;
-  --bg-paper: #F5F4F2;
+  /* 1. Global Environment */
+  --bg-page: #FAFBFC;
+  /* Ultra Light Blue-Grey */
+  --bg-base: #FFFFFF;
+  --bg-paper: #FFFFFF;
 
-  /* 2. Text Hierarchy (Quiet) */
-  --text-primary: #333333;
-  /* Reduced from pure black for softness */
-  --text-secondary: #888888;
-  /* Neutral grey */
-  --text-tertiary: #BDBDBD;
-  /* Structure grey */
+  /* 2. Text Hierarchy (Sharp & Professional) */
+  --text-primary: #1F2937;
+  /* Gray-900 */
+  --text-secondary: #6B7280;
+  /* Gray-500 */
+  --text-tertiary: #9CA3AF;
+  /* Gray-400 */
 
-  /* Mappings for Components */
-  --text: var(--text-primary);
+  /* Component Mappings */
   --text-ink: var(--text-primary);
-  --text-light: var(--text-secondary);
   --text-pencil: var(--text-secondary);
-  --text-muted: var(--text-tertiary);
-  --text-sub: var(--text-tertiary);
 
-  /* 3. Functional Glass (15% Area) */
-  /* Material, not decoration. Low contrast against bg. */
-  --glass-bg: rgba(255, 255, 255, 0.5);
-  /* Subtle lightening */
-  --glass-bg-strong: rgba(255, 255, 255, 0.85);
-  --glass-border: rgba(255, 255, 255, 0.4);
-  --glass-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-  /* Almost invisible shadow */
+  /* 3. Functional Colors (Categorical) */
+  --brand-mood: #F87171;
+  /* Warm Red */
+  --brand-period: #A78BFA;
+  /* Elegant Purple */
+  --brand-symptom: #34D399;
+  /* Fresh Green */
+  --brand-lab: #60A5FA;
+  /* Sky Blue */
 
-  --card-glass: var(--glass-bg);
-  --card-border: var(--glass-border);
-  --card-shadow: var(--glass-shadow);
+  /* 4. Action & States */
+  --primary: #2563EB;
+  /* Medical Blue 600 */
+  --primary-dark: #1E40AF;
+  /* Medical Blue 800 */
+  --primary-light: #DBEAFE;
+  /* Medical Blue 100 */
 
-  /* 4. Action Colors (5% Area) */
-  /* Only for interaction. */
-  --primary: #EBCFB2;
-  /* Apricot - Warmth */
-  --accent-action: #EBCFB2;
+  --success: #10B981;
+  --warning: #F59E0B;
+  --danger: #EF4444;
 
-  --primary-light: #F5E6D8;
-  --primary-dark: #CBBFB2;
-  --core-breath: var(--primary);
+  /* 5. Glass System (Minimal) */
+  --glass-bg: rgba(255, 255, 255, 0.9);
+  --glass-border: rgba(229, 231, 235, 0.8);
+  --glass-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+
+  --card-glass: #FFFFFF;
+  --card-border: #F0F0F0;
+  --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  --card-shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
 
   /* Layout */
-  --radius-card: 24px;
+  --radius-card: 16px;
   --space-md: 20px;
-  --safe-area-bottom: 96px;
+
+  /* Safe area fallback */
+  --safe-area-bottom: env(safe-area-inset-bottom, 20px);
 
   /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --font-serif: "New York", "Georgia", serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
 
-  /* === DIGITAL TWIN SYSTEM VARIABLES (Preserved) === */
+  /* === DIGITAL TWIN SYSTEM VARIABLES (Preserved for Advisor) === */
   --bg-dark: #111111;
   --stroke-dark: #ffffff;
   --blush-dark: #ff6b6b;
   --bg-light: #F5F4F2;
-  /* Adapted to Environment */
   --stroke-light: #222222;
   --blush-light: #ff9a9e;
 }
@@ -77,17 +82,28 @@ body {
   line-height: 1.5;
 }
 
+/* === NATIVE APP FEEL === */
+* {
+  -webkit-tap-highlight-color: transparent;
+  /* 禁用点击高亮框 */
+  -webkit-touch-callout: none;
+  /* 禁用长按菜单 */
+}
+
+/* 禁用文本选择 (输入框除外) */
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+
 @layer components {
-  .app-shell {
-    min-height: 100vh;
-    max-width: 420px;
-    margin: 0 auto;
-    padding: var(--space-md);
-    padding-bottom: var(--safe-area-bottom);
-    position: relative;
-    background: var(--bg-page);
-    /* Enforce unity */
-  }
 
   /* Utility */
   .scrollbar-hide::-webkit-scrollbar {
@@ -99,46 +115,15 @@ body {
     scrollbar-width: none;
   }
 
-  /* Glass Classes - The "Furniture" */
+  /* Glass Classes */
   .glass-card {
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
     backdrop-filter: blur(8px);
-    /* Reduced blur for performance and subtlety */
     -webkit-backdrop-filter: blur(8px);
     border-radius: var(--radius-card);
   }
-
-  /* Bottom Navigation - "Invisible/Anchored" */
-  .bottom-nav {
-    background: #F5F4F2;
-    /* Solid match to environment */
-    /* background: rgba(245, 244, 242, 0.95); Optional: if we want slight translucency */
-    border-top: 1px solid rgba(0, 0, 0, 0.04);
-    /* Minimal divider */
-    padding-bottom: env(safe-area-inset-bottom, 16px);
-    box-shadow: none;
-    /* Removed shadow */
-  }
-
-  .nav-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    color: #AAAAAA;
-    /* Inactive: Low contrast grey */
-    transition: all 0.2s ease;
-  }
-
-  .nav-item.active {
-    color: #333333;
-    /* Active: Dark structural grey, NO ACCENT COLOR */
-    font-weight: 500;
-  }
-
-  /* Settings icon specific low-weight rule would need specific selection or just rely on global */
 }
 
 /* Animations */
@@ -170,7 +155,6 @@ body {
 .theme-light {
   background-color: var(--bg-light);
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.05);
-  /* Softer shadow */
   --current-stroke: var(--stroke-light);
   --current-blush: var(--blush-light);
 }
@@ -617,4 +601,41 @@ body {
 
 .anim-float-halo {
   animation: float-v 6s ease-in-out infinite;
+}
+
+/* ContraQuest Animation Keyframes & Colors */
+@theme {
+  --color-brand-primary: #091A7A;
+  --color-brand-secondary: #ADC8FF;
+
+  --animate-float-v: float-v 6s ease-in-out infinite;
+  --animate-blink-natural: blink-natural 5s infinite;
+  --animate-wink: wink 0.4s forwards;
+  --animate-propeller-spin: propeller-spin 0.2s linear infinite;
+  --animate-sprout-sway: sprout-sway 3s ease-in-out infinite;
+  --animate-note-float: note-float 2.5s ease-out infinite;
+  --animate-float-slow: float-slow 3s ease-in-out infinite;
+  --animate-twitch: twitch 4s infinite;
+  --animate-flap: flap 0.5s ease-in-out infinite alternate;
+  --animate-glow: glow 2s ease-in-out infinite;
+  --animate-steam-rise: steam-rise 2s ease-out infinite;
+  --animate-bounce-soft: bounce-soft 1.5s ease-in-out infinite;
+  --animate-shine-move: shine-move 3s ease-in-out infinite;
+  --animate-dangle: dangle 2s ease-in-out infinite;
+  --animate-jelly: jelly 3s ease-in-out infinite;
+  --animate-touch: touch 0.1s ease-out;
+
+  @keyframes touch {
+    0% {
+      transform: scale(1);
+    }
+
+    50% {
+      transform: scale(0.95);
+    }
+
+    100% {
+      transform: scale(1);
+    }
+  }
 }
